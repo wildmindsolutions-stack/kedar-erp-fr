@@ -33,6 +33,9 @@ interface BoardBooking {
   cashHandedOverAt?: string | null;
   failedAttempts: number;
   lastFailReason?: string | null;
+  deliveryOtpSentAt?: string | null;
+  deliveryVerifiedAt?: string | null;
+  deliveryOtpActive?: boolean;
   area?: { id: string; name: string } | null;
   supervisor?: { id: string; name: string } | null;
   executive?: { id: string; name: string } | null;
@@ -81,6 +84,8 @@ function DeliveryBoardContent() {
   const [selection, setSelection] = useState<Record<string, string>>({});
   const [deliverId, setDeliverId] = useState<string | null>(null);
   const [cashCollected, setCashCollected] = useState(true);
+  const [otp, setOtp] = useState('');
+  const [devOtpHint, setDevOtpHint] = useState('');
 
   const { data: bookings = [], isLoading } = useQuery({
     queryKey: ['delivery-board'],
@@ -143,19 +148,43 @@ function DeliveryBoardContent() {
 
   const outMutation = useMutation({
     mutationFn: (id: string) => api.patch(`/prebook-delivery/${id}/out-for-delivery`, {}),
-    onSuccess: () => {
+    onSuccess: (res) => {
       refresh();
-      toastSuccess('Marked out for delivery');
+      const code = (res.data as { devCode?: string })?.devCode;
+      toastSuccess(
+        'Out for delivery',
+        code ? `OTP sent to customer (dev code ${code})` : 'OTP SMS sent to the customer',
+      );
     },
     onError: (error) => toastApiError(error, 'Could not update delivery.'),
   });
 
+  const sendOtpMutation = useMutation({
+    mutationFn: (id: string) => api.patch(`/prebook-delivery/${id}/send-otp`, {}),
+    onSuccess: (res) => {
+      refresh();
+      const data = res.data as { devCode?: string; phoneHint?: string };
+      setDevOtpHint(data.devCode ? `Dev OTP: ${data.devCode}` : '');
+      toastSuccess('OTP sent', data.phoneHint ? `Sent to ${data.phoneHint}` : undefined);
+    },
+    onError: (error) => toastApiError(error, 'Could not send OTP.'),
+  });
+
   const deliverMutation = useMutation({
-    mutationFn: ({ id, paymentReceived }: { id: string; paymentReceived: boolean }) =>
-      api.patch(`/prebook-delivery/${id}/delivered`, { paymentReceived }),
+    mutationFn: ({
+      id,
+      paymentReceived,
+      otp: code,
+    }: {
+      id: string;
+      paymentReceived: boolean;
+      otp: string;
+    }) => api.patch(`/prebook-delivery/${id}/delivered`, { paymentReceived, otp: code }),
     onSuccess: () => {
       refresh();
       setDeliverId(null);
+      setOtp('');
+      setDevOtpHint('');
       toastSuccess('Delivered', cashCollected ? 'Cash marked as collected.' : undefined);
     },
     onError: (error) => toastApiError(error, 'Could not mark as delivered.'),
@@ -360,7 +389,12 @@ function DeliveryBoardContent() {
                     variant="success"
                     onClick={() => {
                       setCashCollected(true);
+                      setOtp('');
+                      setDevOtpHint('');
                       setDeliverId(b.id);
+                      if (!b.deliveryOtpActive && !b.deliveryVerifiedAt) {
+                        sendOtpMutation.mutate(b.id);
+                      }
                     }}
                   >
                     Mark Delivered
@@ -407,10 +441,35 @@ function DeliveryBoardContent() {
       {delivering && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-kedar-navy/50 p-4 backdrop-blur-[1px]">
           <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-semibold text-kedar-navy">Mark as Delivered</h3>
+            <h3 className="text-lg font-semibold text-kedar-navy">Confirm delivery with OTP</h3>
             <p className="mt-2 text-sm text-slate-600">
               {delivering.bookingNo} · <span className="font-medium text-slate-900">{delivering.name}</span>
+              <span className="mt-1 block text-slate-500">
+                Ask the customer for the 6-digit OTP sent to {delivering.phone}
+              </span>
             </p>
+            <label className="mt-4 block text-sm font-medium text-slate-800">
+              Customer OTP
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-center text-lg tracking-[0.35em] outline-none focus:border-kedar-navy"
+                placeholder="••••••"
+              />
+            </label>
+            {devOtpHint && <p className="mt-2 text-xs text-amber-700">{devOtpHint}</p>}
+            <button
+              type="button"
+              className="mt-2 text-xs font-semibold text-kedar-navy hover:underline disabled:opacity-50"
+              disabled={sendOtpMutation.isPending}
+              onClick={() => sendOtpMutation.mutate(delivering.id)}
+            >
+              {sendOtpMutation.isPending ? 'Sending…' : 'Resend OTP'}
+            </button>
             <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3">
               <input
                 type="checkbox"
@@ -427,16 +486,27 @@ function DeliveryBoardContent() {
                 type="button"
                 variant="secondary"
                 disabled={deliverMutation.isPending}
-                onClick={() => setDeliverId(null)}
+                onClick={() => {
+                  setDeliverId(null);
+                  setOtp('');
+                  setDevOtpHint('');
+                }}
               >
                 Cancel
               </ActionButton>
               <ActionButton
                 type="button"
                 variant="success"
+                disabled={otp.length !== 6}
                 loading={deliverMutation.isPending}
                 loadingText="Saving..."
-                onClick={() => deliverMutation.mutate({ id: delivering.id, paymentReceived: cashCollected })}
+                onClick={() =>
+                  deliverMutation.mutate({
+                    id: delivering.id,
+                    paymentReceived: cashCollected,
+                    otp,
+                  })
+                }
               >
                 Confirm Delivery
               </ActionButton>
