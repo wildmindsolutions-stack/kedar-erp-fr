@@ -570,7 +570,7 @@ function WarehouseDashboard({
                 <FileText className="mx-auto mb-2 h-8 w-8 text-slate-300" />
                 <p className="text-sm font-medium text-slate-600">No invoices waiting for challan</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  When the Accountant confirms an order, it will appear here for you to create a delivery challan.
+                  Wholesale invoices confirmed by Accounts appear here. Website pre-bookings use the Delivery board instead.
                 </p>
               </div>
             )}
