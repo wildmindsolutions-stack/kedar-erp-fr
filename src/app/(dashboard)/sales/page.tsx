@@ -21,6 +21,12 @@ interface Order {
   orderDate: string;
   status: string;
   notes?: string | null;
+  deliveryName?: string | null;
+  deliveryPhone?: string | null;
+  deliveryAddress?: string | null;
+  deliveryCity?: string | null;
+  deliveryState?: string | null;
+  deliveryPincode?: string | null;
   customer: { name: string };
   items: { product: { name: string }; qty: number; rate: number }[];
   invoice?: { id: string; invoiceNo: string; total: number; withGst?: boolean };
@@ -201,13 +207,24 @@ function SalesPageContent() {
       header: 'Notes',
       cell: ({ row }) => {
         const notes = row.original.notes;
-        if (!notes) return <span className="text-slate-400">—</span>;
+        const o = row.original;
+        const deliverTo = o.deliveryAddress
+          ? `${[o.deliveryName, o.deliveryAddress, o.deliveryCity, o.deliveryState].filter(Boolean).join(', ')}${o.deliveryPincode ? ` - ${o.deliveryPincode}` : ''}${o.deliveryPhone ? ` · +91 ${o.deliveryPhone}` : ''}`
+          : '';
+        if (!notes && !deliverTo) return <span className="text-slate-400">—</span>;
         return (
           <div className="max-w-xs">
-            <p className="truncate text-xs text-slate-600" title={notes}>
-              {notes.split('\n')[0]}
-            </p>
-            {hasAwaitingStock(notes) && (
+            {notes && (
+              <p className="truncate text-xs text-slate-600" title={notes}>
+                {notes.split('\n')[0]}
+              </p>
+            )}
+            {deliverTo && (
+              <p className="mt-0.5 line-clamp-2 text-xs text-slate-500" title={deliverTo}>
+                <span className="font-medium text-slate-600">Deliver to:</span> {deliverTo}
+              </p>
+            )}
+            {notes && hasAwaitingStock(notes) && (
               <span className="mt-1 inline-block rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-medium text-orange-800">
                 Awaiting stock
               </span>

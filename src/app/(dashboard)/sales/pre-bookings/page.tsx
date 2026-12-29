@@ -22,7 +22,10 @@ interface PreBooking {
   id: string;
   bookingNo: string;
   name: string;
+  /** The account's verified number (the delivery OTP goes here) */
   phone: string;
+  /** The receiver's own number, when it is a different one */
+  contactPhone?: string | null;
   email?: string | null;
   address: string;
   city: string;
@@ -166,6 +169,11 @@ function PreBookingsPageContent() {
         <div>
           <p className="font-medium text-slate-900">{row.original.name}</p>
           <a href={`tel:${row.original.phone}`} className="text-xs text-slate-500 hover:text-kedar-navy">{row.original.phone}</a>
+          {row.original.contactPhone && (
+            <a href={`tel:${row.original.contactPhone}`} className="block text-xs text-slate-500 hover:text-kedar-navy">
+              Receiver: {row.original.contactPhone}
+            </a>
+          )}
         </div>
       ),
     },
@@ -308,6 +316,13 @@ function PreBookingsPageContent() {
               <a href={`tel:${viewing.phone}`} className="hover:underline">{viewing.phone}</a>
               {viewing.email ? ` · ${viewing.email}` : ''}
             </p>
+            {viewing.contactPhone && (
+              <p className="text-slate-600">
+                Receiver&apos;s number:{' '}
+                <a href={`tel:${viewing.contactPhone}`} className="hover:underline">{viewing.contactPhone}</a>
+                <span className="text-slate-400"> (delivery OTP goes to {viewing.phone})</span>
+              </p>
+            )}
             <p className="mt-1 text-slate-600">{viewing.address}</p>
             <p className="text-slate-600">{viewing.city}, {viewing.state} – {viewing.pincode}</p>
           </div>

@@ -19,7 +19,10 @@ interface BoardBooking {
   id: string;
   bookingNo: string;
   name: string;
+  /** The account's verified number (the delivery OTP goes here) */
   phone: string;
+  /** The receiver's own number, when it is a different one */
+  contactPhone?: string | null;
   address: string;
   city: string;
   pincode: string;
@@ -291,6 +294,11 @@ function DeliveryBoardContent() {
                 <a href={`tel:${b.phone}`} className="flex items-center gap-2 hover:text-kedar-navy">
                   <Phone size={14} className="shrink-0 text-slate-400" /> {b.phone}
                 </a>
+                {b.contactPhone && (
+                  <a href={`tel:${b.contactPhone}`} className="flex items-center gap-2 hover:text-kedar-navy">
+                    <Phone size={14} className="shrink-0 text-slate-400" /> Receiver: {b.contactPhone}
+                  </a>
+                )}
                 <p className="flex items-start gap-2">
                   <MapPin size={14} className="mt-0.5 shrink-0 text-slate-400" />
                   <span>

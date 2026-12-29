@@ -11,7 +11,7 @@ import { formatCurrency } from '@/lib/utils';
 import { toastApiError, toastSuccess } from '@/lib/toast';
 import { useAuth } from '@/lib/auth';
 import { canWriteModule } from '@/lib/permissions';
-import { KeyRound, Pencil } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
 
 interface Customer {
@@ -66,13 +66,6 @@ export default function CustomersPage() {
     onError: (error) => toastApiError(error, 'Could not create customer.'),
   });
 
-  const resetPasswordMutation = useMutation({
-    mutationFn: ({ id, password }: { id: string; password: string }) =>
-      api.post<{ email: string }>(`/customers/${id}/reset-website-password`, { password }),
-    onSuccess: (res) => toastSuccess('Website password reset', `Login email: ${res.data.email}`),
-    onError: (error) => toastApiError(error, 'Could not reset the password.'),
-  });
-
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: object }) => api.patch(`/customers/${id}`, data),
     onSuccess: (_res, variables) => {
@@ -109,7 +102,12 @@ export default function CustomersPage() {
       header: 'Portal',
       cell: ({ row }) => (
         row.original.hasPortalAccount ? (
-          <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800">Website account</span>
+          <span
+            className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800"
+            title="Logs in on the website with this mobile number and an SMS OTP — there is no password"
+          >
+            Website account
+          </span>
         ) : (
           <span className="text-xs text-slate-400">—</span>
         )
@@ -152,17 +150,6 @@ export default function CustomersPage() {
             title="Edit customer"
           >
             <Pencil size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const password = window.prompt(`New website password for ${row.original.name} (min 6 characters):`);
-              if (password) resetPasswordMutation.mutate({ id: row.original.id, password });
-            }}
-            className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-kedar-gold-dark"
-            title="Reset website password"
-          >
-            <KeyRound size={16} />
           </button>
         </div>
       ),
